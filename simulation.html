@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Green-Pulse | Neural Twin Sandbox - Live Simulation</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --neon: #00ff9d;
+            --neon-dim: #00cc7d;
+            --cyan: #00d4ff;
+            --purple: #a855f7;
+            --amber: #f59e0b;
+            --red: #ef4444;
+            --bg: #030706;
+            --bg-panel: rgba(10, 20, 15, 0.8);
+            --glass: rgba(255, 255, 255, 0.02);
+            --border: rgba(0, 255, 157, 0.12);
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--neon) transparent;
+        }
+
+        *::-webkit-scrollbar { width: 4px; height: 4px; }
+        *::-webkit-scrollbar-track { background: transparent; }
+        *::-webkit-scrollbar-thumb { background: var(--neon); border-radius: 2px; }
+
+        body {
+            background: var(--bg);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            cursor: none;
+            user-select: none;
+        }
+
+        .brand-font { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Preloader */
+        #preloader {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 30px;
+            transition: opacity 0.8s, visibility 0.8s;
+        }
+
+        #preloader.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .loader-cell {
+            width: 20px;
+            height: 20px;
+            background: var(--neon);
+            border-radius: 4px;
+            animation: loader-pulse 1.5s infinite;
+        }
+
+        .loader-cell:nth-child(1) { animation-delay: 0s; }
+        .loader-cell:nth-child(2) { animation-delay: 0.1s; }
+        .loader-cell:nth-child(3) { animation-delay: 0.2s; }
+        .loader-cell:nth-child(4) { animation-delay: 0.1s; }
+        .loader-cell:nth-child(5) { animation-delay: 0.2s; }
+        .loader-cell:nth-child(6) { animation-delay: 0.3s; }
+        .loader-cell:nth-child(7) { animation-delay: 0.2s; }
+        .loader-cell:nth-child(8) { animation-delay: 0.3s; }
+        .loader-cell:nth-child(9) { animation-delay: 0.4s; }
+
+        @keyframes loader-pulse {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+
+        .loader-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--neon);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .loader-status {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: #666;
+            margin-top: -20px;
+        }
+
+        /* Custom Cursor */
+        #cursor-dot {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background: var(--neon);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--neon);
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        #cursor-dot.clicking {
+            transform: translate(-50%, -50%) scale(0.5);
+        }
+
+        #cursor-outline {
+            position: fixed;
+            width: 36px;
+            height: 36px;
+            border: 1px solid rgba(0, 255, 157, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: all 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        #cursor-outline.hovering {
+            width: 50px;
+            height: 50px;
+            border-color: var(--neon);
+            background: rgba(0, 255, 157, 0.1);
+        }
+
+        /* Panel Styles */
+        .cyber-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cyber-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon), transparent);
+            opacity: 0.5;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .panel-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: #888;
+        }
+
+        .panel-body {
+            padding: 16px;
+        }
+
+        /* Neon Effects */
+        .neon-text {
+            color: var(--neon);
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.5), 0 0 30px rgba(0, 255, 157, 0.3);
+        }
+
+        .neon-border {
+            box-shadow: 0 0 20px rgba(0, 255, 157, 0.1), inset 0 0 20px rgba(0, 255, 157, 0.03);
+        }
+
+        /* Scanline Effect */
+        .scanline {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 157, 0.15), transparent);
+            top: 0;
+            left: 0;
+            animation: scan 4s linear infinite;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* Traffic Grid */
+        .traffic-grid {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            grid-template-rows: repeat(12, 1fr);
+            gap: 2px;
+            padding: 60px;
+            opacity: 0.3;
+        }
+
+        .grid-cell {
+            background: rgba(0, 255, 157, 0.02);
+            border: 1px solid rgba(0, 255, 157, 0.05);
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+
+        .grid-cell.active {
+            background: rgba(0, 255, 157, 0.1);
+            border-color: rgba(0, 255, 157, 0.2);
+        }
+
+        /* Traffic Nodes */
+        .traffic-node {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            background: rgba(0, 20, 10, 0.9);
+            border: 2px solid var(--neon);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            z-index: 10;
+        }
+
+        .traffic-node::before {
+            content: '';
+            position: absolute;
+            inset: -10px;
+            border: 1px solid rgba(0, 255, 157, 0.2);
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .traffic-node:hover::before {
+            opacity: 1;
+        }
+
+        .traffic-node:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 40px rgba(0, 255, 157, 0.3);
+        }
+
+        .traffic-node.warning {
+            border-color: var(--amber);
+        }
+
+        .traffic-node.critical {
+            border-color: var(--red);
+            animation: pulse-critical 1s infinite;
+        }
+
+        @keyframes pulse-critical {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.6); }
+        }
+
+        .node-id {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            color: var(--neon);
+            font-weight: 600;
+        }
+
+        .node-status {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+
+        /* Connection Lines */
+        .connection-line {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, var(--neon), transparent);
+            transform-origin: left center;
+            z-index: 5;
+            opacity: 0.4;
+        }
+
+        .connection-line.active {
+            opacity: 1;
+            animation: data-flow 2s linear infinite;
+        }
+
+        @keyframes data-flow {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 200% 0%; }
+        }
+
+        .connection-line.active {
+            background: repeating-linear-gradient(
+                90deg,
+                var(--neon) 0px,
+                var(--neon) 10px,
+                transparent 10px,
+                transparent 20px
+            );
+            background-size: 40px 100%;
+        }
+
+        /* Data Packets */
+        .data-packet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: var(--neon);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--neon);
+            z-index: 15;
+            animation: packet-move 3s linear infinite;
+        }
+
+        @keyframes packet-move {
+            0% { offset-distance: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { offset-distance: 100%; opacity: 0; }
+        }
+
+        /* Neural Log */
+        #neural-log {
+            height: 100%;
+            overflow-y: auto;
+            mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+            padding-right: 8px;
+        }
+
+        .log-entry {
+            font-size: 10px;
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            background: rgba(0, 0, 0, 0.3);
+            border-left: 3px solid var(--neon);
+            border-radius: 0 8px 8px 0;
+            opacity: 0.6;
+            transition: all 0.3s;
+            animation: log-slide-in 0.3s ease-out;
+        }
+
+        @keyframes log-slide-in {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 0.6; }
+        }
+
+        .log-entry:first-child {
+            opacity: 1;
+            border-left-color: var(--cyan);
+            background: rgba(0, 212, 255, 0.05);
+        }
+
+        .log-entry:hover {
+            opacity: 1;
+            background: rgba(0, 255, 157, 0.05);
+        }
+
+        .log-timestamp {
+            color: #666;
+            margin-right: 8px;
+        }
+
+        .log-type {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 8px;
+            font-weight: 700;
+            margin-right: 8px;
+            text-transform: uppercase;
+        }
+
+        .log-type.policy { background: rgba(168, 85, 247, 0.2); color: var(--purple); }
+        .log-type.reward { background: rgba(0, 255, 157, 0.2); color: var(--neon); }
+        .log-type.sync { background: rgba(0, 212, 255, 0.2); color: var(--cyan); }
+        .log-type.alert { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+        .log-type.mint { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+
+        /* Metric Cards */
+        .metric-card {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.3s;
+        }
+
+        .metric-card:hover {
+            background: rgba(0, 255, 157, 0.05);
+            border-color: rgba(0, 255, 157, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .metric-label {
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .metric-change {
+            font-size: 10px;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .metric-change.positive { color: var(--neon); }
+        .metric-change.negative { color: var(--red); }
+
+        /* Sparkline */
+        .sparkline {
+            height: 30px;
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            margin-top: 12px;
+        }
+
+        .sparkline-bar {
+            flex: 1;
+            background: var(--neon);
+            border-radius: 2px 2px 0 0;
+            opacity: 0.6;
+            transition: all 0.3s;
+        }
+
+        .sparkline-bar:last-child {
+            opacity: 1;
+        }
+
+        /* Range Sliders */
+        .slider-container {
+            margin-bottom: 24px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .slider-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #aaa;
+        }
+
+        .slider-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            background: rgba(0, 255, 157, 0.1);
+            border-radius: 6px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--neon);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 15px var(--neon);
+            transition: transform 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(0.9);
+        }
+
+        /* Buttons */
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: var(--neon);
+            color: #000;
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.5s;
+        }
+
+        .btn-primary:hover::before {
+            transform: translateX(100%);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 30px rgba(0, 255, 157, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            color: #888;
+            font-weight: 600;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--neon);
+            color: var(--neon);
+            background: rgba(0, 255, 157, 0.05);
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 100px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-badge.online {
+            background: rgba(0, 255, 157, 0.1);
+            border: 1px solid rgba(0, 255, 157, 0.3);
+            color: var(--neon);
+        }
+
+        .status-badge.warning {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            color: var(--amber);
+        }
+
+        .status-badge.offline {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--red);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .status-badge.online .status-dot { background: var(--neon); }
+        .status-badge.warning .status-dot { background: var(--amber); }
+        .status-badge.offline .status-dot { background: var(--red); }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        /* Reward Bar */
+        .reward-bar {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .reward-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+            position: relative;
+        }
+
+        .reward-bar-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Mini Map */
+        .mini-map {
+            position: relative;
+            width: 100%;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .mini-map-grid {
+            position: absolute;
+            inset: 10px;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 4px;
+        }
+
+        .mini-node {
+            width: 8px;
+            height: 8px;
+            background: var(--neon);
+            border-radius: 2px;
+            opacity: 0.6;
+            animation: mini-pulse 2s infinite;
+        }
+
+        .mini-node:nth-child(odd) {
+            animation-delay: 0.5s;
+        }
+
+        @keyframes mini-pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        .mini-map-viewport {
+            position: absolute;
+            border: 2px solid var(--cyan);
+            border-radius: 4px;
+            background: rgba(0, 212, 255, 0.1);
+            transition: all 0.3s;
+        }
+
+        /* Time Control */
+        .time-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .time-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #888;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .time-btn:hover {
+            background: rgba(0, 255, 157, 0.1);
+            border-color: var(--neon);
+            color: var(--neon);
+        }
+
+        .time-btn.active {
+            background: var(--neon);
+            border-color: var(--neon);
+            color: #000;
+        }
+
+        /* Scenario Tabs */
+        .scenario-tabs {
+            display: flex;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 4px;
+            border-radius: 10px;
+        }
+
+        .scenario-tab {
+            padding: 8px 16px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #666;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .scenario-tab:hover {
+            color: #aaa;
+        }
+
+        .scenario-tab.active {
+            background: var(--neon);
+            color: #000;
+        }
+
+        /* XAI Panel */
+        .xai-content {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            position: relative;
+        }
+
+        .xai-content::before {
+            content: '"';
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            font-size: 40px;
+            color: var(--neon);
+            opacity: 0.2;
+            line-height: 1;
+        }
+
+        .xai-text {
+            font-size: 12px;
+            line-height: 1.8;
+            color: #aaa;
+            padding-left: 20px;
+        }
+
+        .xai-highlight {
+            color: var(--neon);
+            font-weight: 600;
+        }
+
+        .xai-highlight.blue { color: var(--cyan); }
+        .xai-highlight.amber { color: var(--amber); }
+        .xai-highlight.purple { color: var(--purple); }
+
+        /* Token Display */
+        .token-display {
+            background: linear-gradient(135deg, rgba(0, 255, 157, 0.1) 0%, rgba(0, 212, 255, 0.05) 100%);
+            border: 1px solid rgba(0, 255, 157, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .token-display::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 30% 30%, rgba(0, 255, 157, 0.1), transparent 50%);
+        }
+
+        .token-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--neon);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+            position: relative;
+        }
+
+        .token-icon::after {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border: 2px solid var(--neon);
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: token-pulse 2s infinite;
+        }
+
+        @keyframes token-pulse {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.1); opacity: 0.1; }
+        }
+
+        .token-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--neon);
+            text-shadow: 0 0 30px rgba(0, 255, 157, 0.5);
+            position: relative;
+        }
+
+        .token-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: #888;
+            margin-top: 8px;
+        }
+
+        /* Footer Bar */
+        .footer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 24px;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .reward-weights {
+            display: flex;
+            gap: 24px;
+        }
+
+        .weight-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .weight-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .weight-label {
+            font-size: 10px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .weight-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Responsive */
+        @media (max-width: 1280px) {
+            .hide-lg { display: none; }
+        }
+
+        @media (max-width: 1024px) {
+            #cursor-dot, #cursor-outline { display: none; }
+            body { cursor: auto; }
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr !important;
+            }
+            .hide-mobile { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Preloader -->
+    <div id="preloader">
+        <div class="loader-grid">
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+            <div class="loader-cell"></div>
+        </div>
+        <div class="loader-text">Initializing Neural Twin</div>
+        <div class="loader-status" id="loader-status">Connecting to MARL agents...</div>
+    </div>
+
+    <!-- Cursors -->
+    <div id="cursor-dot"></div>
+    <div id="cursor-outline"></div>
+
+    <!-- Main Container -->
+    <div class="flex flex-col h-screen">
+
+        <!-- Navigation -->
+        <nav class="flex items-center justify-between px-6 py-3 bg-black/50 border-b border-white/5 backdrop-blur-xl">
+            <div class="flex items-center gap-6">
+                <a href="index.html" class="flex items-center gap-3 group">
+                    <div class="w-9 h-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center group-hover:border-green-500/50 transition">
+                        <i class="fas fa-chevron-left text-sm text-gray-500 group-hover:text-green-400 transition"></i>
+                    </div>
+                    <div>
+                        <span class="brand-font font-semibold text-sm block">GREEN-PULSE</span>
+                        <span class="mono text-[9px] text-gray-600">SIM_CORE v3.2</span>
+                    </div>
+                </a>
+
+                <div class="h-6 w-px bg-white/10 hide-mobile"></div>
+
+                <div class="flex items-center gap-4 hide-mobile">
+                    <div class="status-badge online">
+                        <span class="status-dot"></span>
+                        Twin Sync: Active
+                    </div>
+                    <span class="mono text-[10px] text-gray-500">
+                        <i class="fas fa-microchip mr-1"></i>
+                        Latency: <span class="text-green-400" id="latency">12ms</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <!-- Time Controls -->
+                <div class="time-control hide-lg">
+                    <button class="time-btn" title="Slow"><i class="fas fa-backward text-xs"></i></button>
+                    <button class="time-btn active" title="Play"><i class="fas fa-play text-xs"></i></button>
+                    <button class="time-btn" title="Fast"><i class="fas fa-forward text-xs"></i></button>
+                </div>
+
+                <div class="h-6 w-px bg-white/10 hide-lg"></div>
+
+                <button class="px-4 py-2 border border-red-500/30 text-red-400 text-[10px] font-semibold uppercase rounded-lg hover:bg-red-500/10 transition hide-mobile">
+                    <i class="fas fa-triangle-exclamation mr-1"></i>
+                    Emergency Override
+                </button>
+                <button class="px-4 py-2 bg-green-500/10 border border-green-500/30 text-green-400 text-[10px] font-semibold uppercase rounded-lg">
+                    <i class="fas fa-check-circle mr-1"></i>
+                    System Optimal
+                </button>
+            </div>
+        </nav>
+
+        <!-- Scenario Selector -->
+        <div class="px-6 py-3 bg-black/30 border-b border-white/5 flex items-center justify-between">
+            <div class="scenario-tabs">
+                <div class="scenario-tab active">Normal Flow</div>
+                <div class="scenario-tab">Rush Hour</div>
+                <div class="scenario-tab">Emergency</div>
+                <div class="scenario-tab">Event Mode</div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <span class="mono text-[10px] text-gray-500">
+                    Simulation Time: <span class="text-white font-semibold" id="sim-time">14:32:47</span>
+                </span>
+                <span class="mono text-[10px] text-gray-500">
+                    Episode: <span class="text-cyan-400 font-semibold">#4,847</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-grow flex overflow-hidden p-4 gap-4 main-grid" style="display: grid; grid-template-columns: 300px 1fr 320px;">
+
+            <!-- Left Panel -->
+            <div class="flex flex-col gap-4 overflow-hidden">
+                
+                <!-- Neural Decision Stream -->
+                <div class="cyber-panel neon-border flex-grow flex flex-col overflow-hidden">
+                    <div class="panel-header">
+                        <span class="panel-title">Neural Decision Stream</span>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                            <span class="mono text-[9px] text-gray-500">LIVE</span>
+                        </div>
+                    </div>
+                    <div class="panel-body flex-grow overflow-hidden">
+                        <div id="neural-log" class="mono h-full"></div>
+                    </div>
+                </div>
+
+                <!-- XAI Justification -->
+                <div class="cyber-panel neon-border">
+                    <div class="panel-header">
+                        <span class="panel-title">XAI Justification</span>
+                        <i class="fas fa-brain text-xs text-purple-400"></i>
+                    </div>
+                    <div class="panel-body">
+                        <div class="xai-content">
+                            <p class="xai-text" id="xai-text">
+                                Current phase extended by <span class="xai-highlight">4.2s</span> to diffuse queue length at 
+                                <span class="xai-highlight blue">Node_04</span>. Balancing 
+                                <span class="xai-highlight amber">NOx concentration</span> vs wait-time priority.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-3 mt-4">
+                            <span class="mono text-[9px] text-gray-500">Confidence:</span>
+                            <div class="flex-grow reward-bar">
+                                <div class="reward-bar-fill bg-gradient-to-r from-purple-500 to-cyan-400" style="width: 94%;"></div>
+                            </div>
+                            <span class="mono text-[10px] text-purple-400 font-bold">94%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mini Map -->
+                <div class="cyber-panel neon-border hide-lg">
+                    <div class="panel-header">
+                        <span class="panel-title">Network Overview</span>
+                        <i class="fas fa-map text-xs text-gray-500"></i>
+                    </div>
+                    <div class="panel-body">
+                        <div class="mini-map">
+                            <div class="mini-map-grid">
+                                <div class="mini-node" style="grid-column: 2; grid-row: 1;"></div>
+                                <div class="mini-node" style="grid-column: 5; grid-row: 1;"></div>
+                                <div class="mini-node" style="grid-column: 7; grid-row: 1;"></div>
+                                <div class="mini-node" style="grid-column: 1; grid-row: 2;"></div>
+                                <div class="mini-node" style="grid-column: 4; grid-row: 2;"></div>
+                                <div class="mini-node" style="grid-column: 6; grid-row: 2;"></div>
+                                <div class="mini-node" style="grid-column: 8; grid-row: 2;"></div>
+                                <div class="mini-node" style="grid-column: 2; grid-row: 3;"></div>
+                                <div class="mini-node" style="grid-column: 5; grid-row: 3;"></div>
+                                <div class="mini-node" style="grid-column: 3; grid-row: 4;"></div>
+                                <div class="mini-node" style="grid-column: 6; grid-row: 4;"></div>
+                            </div>
+                            <div class="mini-map-viewport" style="left: 20%; top: 20%; width: 40%; height: 50%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center - Main Visualization -->
+            <div class="cyber-panel neon-border relative overflow-hidden">
+                <div class="scanline"></div>
+                
+                <!-- Traffic Grid Background -->
+                <div class="traffic-grid" id="traffic-grid"></div>
+
+                <!-- View Label -->
+                <div class="absolute top-4 left-4 z-20">
+                    <span class="px-3 py-1.5 bg-black/80 rounded-lg text-[10px] font-semibold mono border border-white/10 uppercase flex items-center gap-2">
+                        <i class="fas fa-eye text-cyan-400"></i>
+                        POV: MARL Agent Network
+                    </span>
+                </div>
+
+                <!-- Node Info Tooltip -->
+                <div class="absolute top-4 right-4 z-20 flex gap-2">
+                    <button class="px-3 py-1.5 bg-black/80 rounded-lg text-[10px] font-semibold mono border border-white/10 uppercase hover:border-green-500/50 transition">
+                        <i class="fas fa-layer-group mr-1"></i>
+                        Layers
+                    </button>
+                    <button class="px-3 py-1.5 bg-black/80 rounded-lg text-[10px] font-semibold mono border border-white/10 uppercase hover:border-green-500/50 transition">
+                        <i class="fas fa-expand mr-1"></i>
+                        Fullscreen
+                    </button>
+                </div>
+
+                <!-- Traffic Nodes -->
+                <div id="nodes-container" class="absolute inset-0">
+                    <!-- Nodes will be generated by JS -->
+                </div>
+
+                <!-- Connection Lines SVG -->
+                <svg class="absolute inset-0 w-full h-full pointer-events-none" id="connections-svg">
+                    <defs>
+                        <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" style="stop-color:#00ff9d;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#00ff9d;stop-opacity:0" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+
+                <!-- Floating Metrics -->
+                <div class="absolute bottom-6 left-6 right-6 z-20 grid grid-cols-4 gap-4">
+                    <div class="metric-card">
+                        <div class="metric-label">Grid Throughput</div>
+                        <div class="metric-value neon-text" id="metric-throughput">+34.2%</div>
+                        <div class="metric-change positive">
+                            <i class="fas fa-arrow-up text-[8px]"></i>
+                            <span>2.1% from last hour</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Avg Wait Time</div>
+                        <div class="metric-value text-cyan-400" id="metric-wait">-28.1s</div>
+                        <div class="metric-change positive">
+                            <i class="fas fa-arrow-down text-[8px]"></i>
+                            <span>Optimized</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">CO₂ Avoided</div>
+                        <div class="metric-value text-amber-400" id="metric-co2">12.4kg</div>
+                        <div class="sparkline" id="co2-sparkline"></div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Node Consensus</div>
+                        <div class="metric-value text-purple-400" id="metric-consensus">0.98</div>
+                        <div class="reward-bar mt-3">
+                            <div class="reward-bar-fill bg-gradient-to-r from-purple-500 to-purple-300" style="width: 98%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="flex flex-col gap-4 overflow-hidden">
+                
+                <!-- Prescriptive Sandbox -->
+                <div class="cyber-panel neon-border">
+                    <div class="panel-header">
+                        <span class="panel-title">Prescriptive Sandbox</span>
+                        <i class="fas fa-sliders text-xs text-gray-500"></i>
+                    </div>
+                    <div class="panel-body">
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Traffic Density Surge</span>
+                                <span class="slider-value neon-text" id="slider-val-1">45%</span>
+                            </div>
+                            <input type="range" min="0" max="100" value="45" id="slider-1">
+                        </div>
+
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Emissions Focus (β)</span>
+                                <span class="slider-value text-amber-400" id="slider-val-2">60%</span>
+                            </div>
+                            <input type="range" min="0" max="100" value="60" id="slider-2" style="accent-color: #f59e0b;">
+                        </div>
+
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <span class="slider-label">Safety Priority (γ)</span>
+                                <span class="slider-value text-purple-400" id="slider-val-3">75%</span>
+                            </div>
+                            <input type="range" min="0" max="100" value="75" id="slider-3" style="accent-color: #a855f7;">
+                        </div>
+
+                        <div class="space-y-3 mt-6">
+                            <button class="btn-primary">
+                                <i class="fas fa-bolt mr-2"></i>
+                                Execute New Policy
+                            </button>
+                            <button class="btn-secondary">
+                                <i class="fas fa-rotate-left mr-2"></i>
+                                Reset Twin Parity
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agent Status -->
+                <div class="cyber-panel neon-border">
+                    <div class="panel-header">
+                        <span class="panel-title">Agent Status</span>
+                        <span class="mono text-[9px] text-green-400">8/8 Online</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="grid grid-cols-4 gap-2">
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N1</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N2</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                            <div class="text-center p-2 bg-amber-500/10 rounded-lg border border-amber-500/20">
+                                <div class="text-lg font-bold brand-font text-amber-400">N3</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Busy</div>
+                            </div>
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N4</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N5</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                            <div class="text-center p-2 bg-red-500/10 rounded-lg border border-red-500/20">
+                                <div class="text-lg font-bold brand-font text-red-400">N6</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Alert</div>
+                            </div>
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N7</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                            <div class="text-center p-2 bg-green-500/10 rounded-lg border border-green-500/20">
+                                <div class="text-lg font-bold brand-font neon-text">N8</div>
+                                <div class="text-[8px] text-gray-500 uppercase">Optimal</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Incentive Engine -->
+                <div class="cyber-panel neon-border flex-grow">
+                    <div class="panel-header">
+                        <span class="panel-title">Incentive Engine</span>
+                        <i class="fas fa-coins text-xs text-amber-400"></i>
+                    </div>
+                    <div class="panel-body">
+                        <div class="token-display">
+                            <div class="token-icon">
+                                <i class="fas fa-leaf text-xl text-black"></i>
+                            </div>
+                            <div class="token-value" id="token-value">1,402.8</div>
+                            <div class="token-label">Green Tokens Minted</div>
+                        </div>
+
+                        <div class="mt-6 space-y-3">
+                            <div class="flex items-center justify-between p-3 bg-black/30 rounded-lg border border-white/5">
+                                <span class="text-[10px] text-gray-400">Minting Rate</span>
+                                <span class="mono text-[11px] text-green-400 font-semibold">+2.4/min</span>
+                            </div>
+                            <div class="flex items-center justify-between p-3 bg-black/30 rounded-lg border border-white/5">
+                                <span class="text-[10px] text-gray-400">Carbon Value</span>
+                                <span class="mono text-[11px] text-amber-400 font-semibold">$0.042/g</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer Bar -->
+        <div class="footer-bar">
+            <div class="flex items-center gap-6">
+                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Multi-Objective Reward Function:</span>
+                <div class="reward-weights">
+                    <div class="weight-item">
+                        <div class="weight-dot bg-cyan-400"></div>
+                        <span class="weight-label">α (Wait)</span>
+                        <span class="weight-value text-cyan-400">0.45</span>
+                    </div>
+                    <div class="weight-item">
+                        <div class="weight-dot bg-amber-400"></div>
+                        <span class="weight-label">β (CO₂)</span>
+                        <span class="weight-value text-amber-400">0.35</span>
+                    </div>
+                    <div class="weight-item">
+                        <div class="weight-dot bg-purple-400"></div>
+                        <span class="weight-label">γ (Safety)</span>
+                        <span class="weight-value text-purple-400">0.20</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-6">
+                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest">Total Episodic Reward:</span>
+                <span class="brand-font text-lg font-bold neon-text" id="total-reward">+12,842.14</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Preloader
+        const loaderStatuses = [
+            "Connecting to MARL agents...",
+            "Loading neural network weights...",
+            "Synchronizing digital twin...",
+            "Initializing traffic nodes...",
+            "Calibrating reward functions...",
+            "System ready."
+        ];
+
+        let statusIndex = 0;
+        const statusInterval = setInterval(() => {
+            if (statusIndex < loaderStatuses.length) {
+                document.getElementById('loader-status').textContent = loaderStatuses[statusIndex];
+                statusIndex++;
+            }
+        }, 400);
+
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                clearInterval(statusInterval);
+                document.getElementById('preloader').classList.add('hidden');
+            }, 2500);
+        });
+
+        // Custom Cursor
+        const dot = document.getElementById("cursor-dot");
+        const outline = document.getElementById("cursor-outline");
+
+        document.addEventListener("mousemove", (e) => {
+            const { clientX: x, clientY: y } = e;
+            dot.style.left = x + "px";
+            dot.style.top = y + "px";
+            outline.animate({ left: x + "px", top: y + "px" }, { duration: 400, fill: "forwards" });
+        });
+
+        document.addEventListener("mousedown", () => dot.classList.add('clicking'));
+        document.addEventListener("mouseup", () => dot.classList.remove('clicking'));
+
+        // Hover Effects
+        const interactiveElements = document.querySelectorAll('a, button, input, .traffic-node, .scenario-tab, .time-btn, .metric-card');
+        interactiveElements.forEach(el => {
+            el.addEventListener('mouseenter', () => outline.classList.add('hovering'));
+            el.addEventListener('mouseleave', () => outline.classList.remove('hovering'));
+        });
+
+        // Generate Traffic Grid
+        const trafficGrid = document.getElementById('traffic-grid');
+        for (let i = 0; i < 240; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell';
+            if (Math.random() > 0.7) cell.classList.add('active');
+            trafficGrid.appendChild(cell);
+        }
+
+        // Generate Traffic Nodes
+        const nodesContainer = document.getElementById('nodes-container');
+        const nodePositions = [
+            { x: 15, y: 20, id: 'N1', status: 'normal' },
+            { x: 35, y: 15, id: 'N2', status: 'normal' },
+            { x: 55, y: 25, id: 'N3', status: 'warning' },
+            { x: 75, y: 18, id: 'N4', status: 'normal' },
+            { x: 25, y: 50, id: 'N5', status: 'normal' },
+            { x: 50, y: 55, id: 'N6', status: 'critical' },
+            { x: 70, y: 48, id: 'N7', status: 'normal' },
+            { x: 40, y: 75, id: 'N8', status: 'normal' }
+        ];
+
+        nodePositions.forEach(pos => {
+            const node = document.createElement('div');
+            node.className = `traffic-node ${pos.status}`;
+            node.style.left = `${pos.x}%`;
+            node.style.top = `${pos.y}%`;
+            node.innerHTML = `
+                <div class="node-status">
+                    ${pos.status === 'normal' ? '<i class="fas fa-traffic-light text-green-400"></i>' : 
+                      pos.status === 'warning' ? '<i class="fas fa-traffic-light text-amber-400"></i>' : 
+                      '<i class="fas fa-triangle-exclamation text-red-400"></i>'}
+                </div>
+                <div class="node-id">${pos.id}</div>
+            `;
+            nodesContainer.appendChild(node);
+        });
+
+        // Draw Connections
+        const svg = document.getElementById('connections-svg');
+        const connections = [
+            [0, 1], [1, 2], [2, 3], [0, 4], [1, 4], [2, 5], [3, 6], [4, 5], [5, 6], [4, 7], [5, 7]
+        ];
+
+        function drawConnections() {
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#00ff9d;stop-opacity:0.8" />
+                        <stop offset="100%" style="stop-color:#00ff9d;stop-opacity:0.2" />
+                    </linearGradient>
+                </defs>
+            `;
+            
+            const containerRect = nodesContainer.getBoundingClientRect();
+            
+            connections.forEach(([from, to]) => {
+                const fromPos = nodePositions[from];
+                const toPos = nodePositions[to];
+                
+                const x1 = (fromPos.x / 100) * containerRect.width + 30;
+                const y1 = (fromPos.y / 100) * containerRect.height + 30;
+                const x2 = (toPos.x / 100) * containerRect.width + 30;
+                const y2 = (toPos.y / 100) * containerRect.height + 30;
+                
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', x1);
+                line.setAttribute('y1', y1);
+                line.setAttribute('x2', x2);
+                line.setAttribute('y2', y2);
+                line.setAttribute('stroke', 'url(#lineGradient)');
+                line.setAttribute('stroke-width', '2');
+                line.setAttribute('opacity', '0.4');
+                svg.appendChild(line);
+            });
+        }
+
+        setTimeout(drawConnections, 100);
+        window.addEventListener('resize', drawConnections);
+
+        // Neural Log Stream
+        const neuralLog = document.getElementById('neural-log');
+        const logTypes = ['policy', 'reward', 'sync', 'alert', 'mint'];
+        const logMessages = [
+            { type: 'sync', msg: 'MARL_NODE_07: Sync with Node_08 successful.' },
+            { type: 'policy', msg: 'POLICY_AGENT: Adjusting weighting β for CO₂ spike.' },
+            { type: 'alert', msg: 'TRAFFIC_MODEL: Predicting bottleneck @ Sector 14.' },
+            { type: 'reward', msg: 'REWARD_LOG: WaitTime penalty -2.1 detected.' },
+            { type: 'sync', msg: 'TWIN_PARITY: Processing synthetic edge-case 401.' },
+            { type: 'reward', msg: 'SYSTEM_ENGINE: Optimal throughput threshold reached.' },
+            { type: 'mint', msg: 'CITIZEN_API: Minting 0.04 green tokens for Node_12.' },
+            { type: 'policy', msg: 'AGENT_N6: Emergency vehicle corridor activated.' },
+            { type: 'sync', msg: 'CONSENSUS: All nodes aligned at 0.98 agreement.' },
+            { type: 'reward', msg: 'CO2_TRACKER: -12.4g emission reduction logged.' }
+        ];
+
+        function pushLogEvent() {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
+            const log = logMessages[Math.floor(Math.random() * logMessages.length)];
+            
+            entry.innerHTML = `
+                <span class="log-timestamp">[${timestamp}]</span>
+                <span class="log-type ${log.type}">${log.type}</span>
+                <span>${log.msg}</span>
+            `;
+            
+            neuralLog.prepend(entry);
+            if (neuralLog.children.length > 20) neuralLog.lastChild.remove();
+        }
+
+        setInterval(pushLogEvent, 2000);
+        for (let i = 0; i < 8; i++) pushLogEvent();
+
+        // Slider Updates
+        document.getElementById('slider-1').addEventListener('input', function() {
+            document.getElementById('slider-val-1').textContent = this.value + '%';
+        });
+        document.getElementById('slider-2').addEventListener('input', function() {
+            document.getElementById('slider-val-2').textContent = this.value + '%';
+        });
+        document.getElementById('slider-3').addEventListener('input', function() {
+            document.getElementById('slider-val-3').textContent = this.value + '%';
+        });
+
+        // Generate Sparkline
+        const sparkline = document.getElementById('co2-sparkline');
+        for (let i = 0; i < 12; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'sparkline-bar';
+            bar.style.height = (20 + Math.random() * 80) + '%';
+            sparkline.appendChild(bar);
+        }
+
+        // Animate Values
+        let tokenValue = 1402.8;
+        let totalReward = 12842.14;
+        let co2Value = 12.4;
+
+        setInterval(() => {
+            tokenValue += Math.random() * 0.3;
+            document.getElementById('token-value').textContent = tokenValue.toFixed(1);
+        }, 3000);
+
+        setInterval(() => {
+            totalReward += Math.random() * 5;
+            document.getElementById('total-reward').textContent = '+' + totalReward.toFixed(2);
+        }, 2000);
+
+        setInterval(() => {
+            co2Value += Math.random() * 0.1;
+            document.getElementById('metric-co2').textContent = co2Value.toFixed(1) + 'kg';
+        }, 4000);
+
+        // Simulation Time
+        let simSeconds = 52367;
+        setInterval(() => {
+            simSeconds++;
+            const hours = Math.floor(simSeconds / 3600) % 24;
+            const minutes = Math.floor((simSeconds % 3600) / 60);
+            const seconds = simSeconds % 60;
+            document.getElementById('sim-time').textContent = 
+                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+
+        // Random Latency
+        setInterval(() => {
+            const latency = 10 + Math.floor(Math.random() * 8);
+            document.getElementById('latency').textContent = latency + 'ms';
+        }, 3000);
+
+        // Scenario Tabs
+        document.querySelectorAll('.scenario-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.scenario-tab').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // Time Control Buttons
+        document.querySelectorAll('.time-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // Random Grid Cell Activation
+        setInterval(() => {
+            const cells = document.querySelectorAll('.grid-cell');
+            cells.forEach(cell => {
+                if (Math.random() > 0.95) {
+                    cell.classList.toggle('active');
+                }
+            });
+        }, 500);
+
+        // XAI Text Updates
+        const xaiTexts = [
+            'Current phase extended by <span class="xai-highlight">4.2s</span> to diffuse queue length at <span class="xai-highlight blue">Node_04</span>. Balancing <span class="xai-highlight amber">NOx concentration</span> vs wait-time priority.',
+            'Redirecting <span class="xai-highlight">23 vehicles</span> via alternate route due to predicted congestion at <span class="xai-highlight blue">Sector 14</span>. Estimated savings: <span class="xai-highlight amber">8.2kg CO₂</span>.',
+            'Emergency vehicle detected. Creating green corridor through <span class="xai-highlight blue">N3 → N5 → N7</span>. All conflicting phases suspended for <span class="xai-highlight">45 seconds</span>.',
+            'Rush hour pattern recognized. Pre-emptively extending <span class="xai-highlight blue">North-South</span> phase by <span class="xai-highlight">12%</span> based on historical data.'
+        ];
+
+        setInterval(() => {
+            const xaiElement = document.getElementById('xai-text');
+            xaiElement.innerHTML = xaiTexts[Math.floor(Math.random() * xaiTexts.length)];
+        }, 8000);
+    </script>
+</body>
+</html>
